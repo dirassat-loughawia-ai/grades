@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة رصد النقاط الجامعية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- مكتبة SheetJS لقراءة وتعديل وتصدير ملفات Excel داخل المتصفح مباشرة -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+        body { font-family: 'Cairo', sans-serif; }
+        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen" x-data="gradeApp()">
+
+    <!-- الشريط العلوي -->
+    <header class="bg-indigo-900 text-white shadow-md py-4 px-6 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold">نظام رصد النقاط المساعد للأساتذة</h1>
+            <p class="text-xs text-indigo-200">إدخال سريع • إحصائيات فورية • تصدير Excel متوافق مع بروغرس</p>
+        </div>
+        <button x-show="step === 'grading'" @click="confirmResetApp()" class="bg-indigo-700 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-semibold transition">
+            تغيير الملف / النمط
+        </button>
+    </header>
+
+    <!-- المرحلة 1: اختيار النمط ورفع الملف -->
+    <main class="max-w-5xl mx-auto mt-10 p-6" x-show="step === 'setup'">
+        <div class="bg-white rounded-2xl shadow-lg p-8">
+            <h2 class="text-2xl font-bold mb-6 text-center text-slate-700">1. اختر نمط التقييم وارفع القائمة الرسمية</h2>
+
+            <!-- أزرار اختيار النمط الثلاثة -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <!-- الخيار 1: أعمال موجهة مفصلة TD -->
+                <div @click="mode = 'td_detailed'" 
+                     :class="mode === 'td_detailed' ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600' : 'border-slate-200 hover:border-indigo-300'"
+                     class="cursor-pointer border-2 rounded-xl p-5 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-bold text-base text-indigo-900">أعمال موجهة مفصلة TD</span>
+                            <span class="bg-indigo-600 text-white text-[11px] px-2 py-0.5 rounded">تفصيلي</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">حساب آلي من 4 خانات: الحضور (3ن) + المشاركة (3ن) + العمل الشخصي (7ن) + الفرض (7ن) = 20ن.</p>
+                    </div>
+                </div>
+
+                <!-- الخيار 2: أعمال موجهة نهائية TD -->
+                <div @click="mode = 'td_final'" 
+                     :class="mode === 'td_final' ? 'border-sky-600 bg-sky-50 ring-2 ring-sky-600' : 'border-slate-200 hover:border-sky-300'"
+                     class="cursor-pointer border-2 rounded-xl p-5 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-bold text-base text-sky-900">أعمال موجهة نهائية TD</span>
+                            <span class="bg-sky-600 text-white text-[11px] px-2 py-0.5 rounded">مباشر</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">رصد النقطة النهائية للأعمال الموجهة (/20) مباشرة دون تفصيل للأساتذة الذين جمعوا النقاط مسبقاً.</p>
+                    </div>
+                </div>
+
+                <!-- الخيار 3: محاضرة / امتحان Cours -->
+                <div @click="mode = 'cours'" 
+                     :class="mode === 'cours' ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600' : 'border-slate-200 hover:border-emerald-300'"
+                     class="cursor-pointer border-2 rounded-xl p-5 transition flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-bold text-base text-emerald-900">محاضرة / امتحان Cours</span>
+                            <span class="bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded">امتحان</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">رصد نقطة الامتحان النهائية (/20) مع كشف إحصائي للناجحين والراسبين.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-bold text-slate-700 mb-2">ملف Excel الرسمي (.xlsx أو .xls):</label>
+                <input type="file" accept=".xlsx,.xls" @change="handleFileSelect($event)" class="block w-full text-sm text-slate-500 file:ml-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-lg p-2">
+            </div>
+
+            <div x-show="errorMsg" class="bg-red-100 text-red-700 p-3 rounded-lg mb-4 text-sm font-semibold" x-text="errorMsg"></div>
+
+            <button @click="processExcelFile()" :disabled="!selectedFile || loading"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white font-bold py-3 rounded-xl shadow transition">
+                <span x-show="!loading">فتح واجهة الرصد</span>
+                <span x-show="loading">جاري تحليل الملف...</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- المرحلة 2: واجهة الرصد السريع -->
+    <main class="max-w-7xl mx-auto mt-6 p-4" x-show="step === 'grading'" x-cloak>
+        
+        <!-- شريط الأدوات -->
+        <div class="bg-white rounded-xl shadow p-4 mb-4 sticky top-2 z-20 border border-slate-200">
+            <div class="flex flex-wrap gap-4 items-center justify-between pb-3 border-b border-slate-100">
+                <!-- البحث السريع -->
+                <div class="flex-1 min-w-[260px]">
+                    <label class="block text-xs font-bold text-slate-500 mb-1">بحث سريع (اكتب حرفين ثم اضغط Enter للانتقال مباشرة لخانة النقطة):</label>
+                    <div class="relative">
+                        <input type="text" x-ref="searchInput" x-model="searchQuery" 
+                               @keydown.enter.prevent="focusFirstResult()"
+                               placeholder="ابحث بالاسم، اللقب، أو رقم التسجيل..." 
+                               class="w-full bg-slate-50 border-2 border-indigo-400 rounded-lg px-4 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                        <button x-show="searchQuery" @click="searchQuery = ''; $refs.searchInput.focus()" class="absolute left-3 top-2.5 text-slate-400 hover:text-red-500 font-bold">✕</button>
+                    </div>
+                </div>
+
+                <!-- تصفية حسب الفوج إن وجد -->
+                <div x-show="availableGroups.length > 0" class="min-w-[170px]">
+                    <label class="block text-xs font-bold text-slate-500 mb-1">تصفية حسب الفوج:</label>
+                    <select x-model="selectedGroupFilter" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold">
+                        <option value="">كل الأفواج</option>
+                        <template x-for="grp in availableGroups" :key="grp">
+                            <option :value="grp" x-text="grp"></option>
+                        </template>
+                    </select>
+                </div>
+
+                <!-- أزرار تحميل ملفات Excel -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button @click="exportProgresExcel()"
+                            class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg shadow text-sm transition">
+                        1. تحميل ملف بروغرس الرسمي
+                    </button>
+
+                    <button @click="exportDetailedExcel()"
+                            class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-lg shadow text-sm transition">
+                        2. تحميل الكشف المستحدث (Excel)
+                    </button>
+                </div>
+            </div>
+
+            <!-- شريط الإحصائيات المباشر -->
+            <div class="flex flex-wrap gap-4 pt-3 text-sm items-center">
+                <div class="bg-slate-100 px-3 py-1 rounded-md border border-slate-200">
+                    <span class="text-slate-500">العدد الإجمالي:</span>
+                    <span class="font-bold text-slate-800" x-text="students.length"></span>
+                </div>
+                <div class="bg-blue-50 px-3 py-1 rounded-md border border-blue-200">
+                    <span class="text-blue-700">المرصود:</span>
+                    <span class="font-bold text-blue-900" x-text="gradedCount"></span>
+                </div>
+                <div class="bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200">
+                    <span class="text-emerald-700">الناجحون (&ge; 10):</span>
+                    <span class="font-bold text-emerald-900" x-text="passedCount"></span>
+                </div>
+                <div class="bg-red-50 px-3 py-1 rounded-md border border-red-200">
+                    <span class="text-red-700">الراسبون (&lt; 10):</span>
+                    <span class="font-bold text-red-900" x-text="failedCount"></span>
+                </div>
+                <div class="bg-indigo-50 px-3 py-1 rounded-md border border-indigo-200">
+                    <span class="text-indigo-700">نسبة النجاح:</span>
+                    <span class="font-bold text-indigo-900" x-text="passRate + '%'"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول البيانات -->
+        <div class="bg-white rounded-xl shadow overflow-hidden border border-slate-200">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-800 text-white text-sm">
+                            <th class="p-3 w-12">#</th>
+                            <th class="p-3">رقم التسجيل</th>
+                            <th class="p-3">الاسم واللقب</th>
+                            <th class="p-3" x-show="availableGroups.length > 0">الفوج</th>
+                            
+                            <!-- أعمدة التطبيق المفصل فقط (td_detailed) -->
+                            <template x-if="mode === 'td_detailed'">
+                                <th class="p-3 text-center w-28 bg-indigo-900">الحضور (/3)</th>
+                            </template>
+                            <template x-if="mode === 'td_detailed'">
+                                <th class="p-3 text-center w-28 bg-indigo-900">المشاركة (/3)</th>
+                            </template>
+                            <template x-if="mode === 'td_detailed'">
+                                <th class="p-3 text-center w-32 bg-indigo-900">عمل شخصي (/7)</th>
+                            </template>
+                            <template x-if="mode === 'td_detailed'">
+                                <th class="p-3 text-center w-28 bg-indigo-900">الفرض (/7)</th>
+                            </template>
+
+                            <!-- عنوان عمود النقطة النهائية حسب النمط المختار -->
+                            <th class="p-3 text-center w-44 bg-slate-900" x-text="finalColumnTitle"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 text-sm">
+                        <template x-for="(st, idx) in filteredStudents" :key="st.row_idx">
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="p-3 text-slate-400 font-mono" x-text="idx + 1"></td>
+                                <td class="p-3 font-mono text-slate-600" x-text="st.matricule || '-'"></td>
+                                <td class="p-3 font-bold text-slate-800" x-text="st.name"></td>
+                                <td class="p-3 text-xs font-semibold text-indigo-700" x-show="availableGroups.length > 0" x-text="st.group || '-'"></td>
+
+                                <!-- خلايا التطبيق المفصل (td_detailed) -->
+                                <template x-if="mode === 'td_detailed'">
+                                    <td class="p-2 text-center">
+                                        <input type="number" step="0.25" min="0" max="3"
+                                               :id="'first-input-' + st.row_idx"
+                                               x-model.number="st.attendance"
+                                               @input="validateAndCalculateTD(st, 'attendance', 3)"
+                                               @keydown.enter.prevent="focusNextCell($event)"
+                                               :class="getCellColor(st.attendance)"
+                                               class="w-20 text-center font-bold border rounded py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                                    </td>
+                                </template>
+                                <template x-if="mode === 'td_detailed'">
+                                    <td class="p-2 text-center">
+                                        <input type="number" step="0.25" min="0" max="3"
+                                               x-model.number="st.participation"
+                                               @input="validateAndCalculateTD(st, 'participation', 3)"
+                                               @keydown.enter.prevent="focusNextCell($event)"
+                                               :class="getCellColor(st.participation)"
+                                               class="w-20 text-center font-bold border rounded py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                                    </td>
+                                </template>
+                                <template x-if="mode === 'td_detailed'">
+                                    <td class="p-2 text-center">
+                                        <input type="number" step="0.25" min="0" max="7"
+                                               x-model.number="st.personal_work"
+                                               @input="validateAndCalculateTD(st, 'personal_work', 7)"
+                                               @keydown.enter.prevent="focusNextCell($event)"
+                                               :class="getCellColor(st.personal_work)"
+                                               class="w-20 text-center font-bold border rounded py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                                    </td>
+                                </template>
+                                <template x-if="mode === 'td_detailed'">
+                                    <td class="p-2 text-center">
+                                        <input type="number" step="0.25" min="0" max="7"
+                                               x-model.number="st.test"
+                                               @input="validateAndCalculateTD(st, 'test', 7)"
+                                               @keydown.enter.prevent="returnToSearch()"
+                                               :class="getCellColor(st.test)"
+                                               class="w-20 text-center font-bold border rounded py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                                    </td>
+                                </template>
+
+                                <!-- خلية النقطة النهائية -->
+                                <td class="p-2 text-center">
+                                    <!-- في التطبيق المفصل: للعرض فقط وتُحسب لحظياً -->
+                                    <template x-if="mode === 'td_detailed'">
+                                        <div :class="getCellColor(st.final_grade)"
+                                             class="w-24 mx-auto py-1.5 rounded font-extrabold text-base border"
+                                             x-text="st.final_grade !== null && st.final_grade !== '' ? st.final_grade : '-'">
+                                        </div>
+                                    </template>
+
+                                    <!-- في التطبيق النهائي (td_final) أو المحاضرة (cours): إدخال مباشر للنقطة النهائية -->
+                                    <template x-if="mode === 'td_final' || mode === 'cours'">
+                                        <input type="number" step="0.25" min="0" max="20"
+                                               :id="'first-input-' + st.row_idx"
+                                               x-model.number="st.final_grade"
+                                               @input="validateDirectGrade(st)"
+                                               @keydown.enter.prevent="returnToSearch()"
+                                               :class="getCellColor(st.final_grade)"
+                                               class="w-24 text-center font-extrabold text-base border rounded py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                    </template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function gradeApp() {
+            return {
+                step: 'setup',
+                mode: 'td_detailed', // الخيارات: 'td_detailed', 'td_final', 'cours'
+                selectedFile: null,
+                loading: false,
+                errorMsg: '',
+
+                workbook: null,
+                sheetName: '',
+                originalFilename: '',
+                noteColIndex: -1,
+                students: [],
+                availableGroups: [],
+
+                searchQuery: '',
+                selectedGroupFilter: '',
+
+                get finalColumnTitle() {
+                    if (this.mode === 'td_detailed') return 'المجموع (/20)';
+                    if (this.mode === 'td_final') return 'نقطة الأعمال الموجهة (/20)';
+                    return 'نقطة الامتحان (/20)';
+                },
+
+                handleFileSelect(event) {
+                    this.selectedFile = event.target.files[0];
+                    this.errorMsg = '';
+                },
+
+                hasArabic(text) {
+                    return /[\u0600-\u06FF]/.test(text);
+                },
+
+                cleanArabicOnly(text) {
+                    if (!text) return '';
+                    return String(text)
+                        .replace(/[A-Za-zÀ-ÿ/\\]+/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                },
+
+                processExcelFile() {
+                    if (!this.selectedFile) return;
+                    this.loading = true;
+                    this.errorMsg = '';
+                    this.originalFilename = this.selectedFile.name;
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const wb = XLSX.read(data, { type: 'array', cellStyles: true });
+                            this.workbook = wb;
+                            this.sheetName = wb.SheetNames[0];
+                            const ws = wb.Sheets[this.sheetName];
+
+                            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                            this.parseSheetData(rows);
+
+                            this.step = 'grading';
+                            this.$nextTick(() => this.$refs.searchInput.focus());
+                        } catch (err) {
+                            this.errorMsg = err.message || 'خطأ في قراءة ملف Excel.';
+                        } finally {
+                            this.loading = false;
+                        }
+                    };
+                    reader.readAsArrayBuffer(this.selectedFile);
+                },
+
+                parseSheetData(rows) {
+                    let headerRow = -1;
+                    let matriculeCol = -1;
+                    let groupCol = -1;
+                    let noteCol = -1;
+                    let candidateCols = [];
+
+                    for (let r = 0; r < Math.min(25, rows.length); r++) {
+                        const row = rows[r];
+                        for (let c = 0; c < row.length; c++) {
+                            const raw = String(row[c] || '').trim();
+                            const val = raw.toLowerCase();
+
+                            if (val.includes('matricule') || raw.includes('رقم التسجيل')) matriculeCol = c;
+                            else if (val.includes('groupe') || val.includes('section') || raw.includes('الفوج')) groupCol = c;
+                            else if (val === 'note' || val.startsWith('note ') || raw.includes('النقطة')) noteCol = c;
+                            else if (['nom', 'prénom', 'prenom'].some(k => val.includes(k)) || ['اللقب', 'الاسم', 'الإسم'].some(k => raw.includes(k))) {
+                                candidateCols.push(c);
+                            }
+                        }
+                        if (matriculeCol !== -1 || noteCol !== -1 || candidateCols.length > 0) {
+                            headerRow = r;
+                            break;
+                        }
+                    }
+
+                    if (headerRow === -1) throw new Error('تعذر العثور على ترويسة الجدول في ملف Excel.');
+                    if (noteCol === -1) throw new Error("تعذر العثور على عمود 'Note' في ملف Excel المرفوع.");
+
+                    this.noteColIndex = noteCol;
+
+                    const arabicCols = [];
+                    const maxCol = rows[headerRow].length;
+                    const sampleEnd = Math.min(headerRow + 10, rows.length);
+
+                    for (let c = 0; c < maxCol; c++) {
+                        if ([matriculeCol, groupCol, noteCol].includes(c)) continue;
+                        let foundAr = false;
+                        for (let sr = headerRow + 1; sr < sampleEnd; sr++) {
+                            if (rows[sr] && this.hasArabic(String(rows[sr][c] || ''))) {
+                                foundAr = true;
+                                break;
+                            }
+                        }
+                        if (foundAr) arabicCols.push(c);
+                    }
+
+                    const parsedStudents = [];
+                    for (let r = headerRow + 1; r < rows.length; r++) {
+                        const row = rows[r];
+                        if (!row) continue;
+
+                        const mat = matriculeCol !== -1 ? String(row[matriculeCol] || '').trim() : '';
+                        const arParts = arabicCols
+                            .map(c => this.cleanArabicOnly(row[c]))
+                            .filter(Boolean);
+                        const name = arParts.join(' ').trim();
+
+                        if (!name && !mat) continue;
+
+                        const rawNote = row[noteCol];
+                        let existingGrade = null;
+                        if (rawNote !== '' && rawNote !== null && rawNote !== undefined && !isNaN(parseFloat(rawNote))) {
+                            existingGrade = parseFloat(rawNote);
+                        }
+
+                        const grp = groupCol !== -1 ? String(row[groupCol] || '').trim() : '';
+
+                        parsedStudents.push({
+                            row_idx: r,
+                            matricule: mat,
+                            name: name,
+                            group: grp,
+                            attendance: null,
+                            participation: null,
+                            personal_work: null,
+                            test: null,
+                            final_grade: existingGrade
+                        });
+                    }
+
+                    this.students = parsedStudents;
+                    this.availableGroups = [...new Set(parsedStudents.map(s => s.group).filter(Boolean))].sort();
+                },
+
+                get filteredStudents() {
+                    return this.students.filter(st => {
+                        const matchesGroup = !this.selectedGroupFilter || st.group === this.selectedGroupFilter;
+                        if (!matchesGroup) return false;
+                        if (!this.searchQuery.trim()) return true;
+                        const q = this.searchQuery.trim().toLowerCase();
+                        return (st.name && st.name.toLowerCase().includes(q)) ||
+                               (st.matricule && st.matricule.toLowerCase().includes(q));
+                    });
+                },
+
+                get gradedCount() {
+                    return this.students.filter(s => s.final_grade !== null && s.final_grade !== '').length;
+                },
+
+                get passedCount() {
+                    return this.students.filter(s => s.final_grade !== null && s.final_grade !== '' && parseFloat(s.final_grade) >= 10).length;
+                },
+
+                get failedCount() {
+                    return this.students.filter(s => s.final_grade !== null && s.final_grade !== '' && parseFloat(s.final_grade) < 10).length;
+                },
+
+                get passRate() {
+                    if (this.gradedCount === 0) return 0;
+                    return Math.round((this.passedCount / this.gradedCount) * 1000) / 10;
+                },
+
+                validateAndCalculateTD(st, field, maxVal) {
+                    let val = st[field];
+                    if (val === '' || val === null || isNaN(val)) {
+                        st[field] = null;
+                    } else {
+                        if (val < 0) st[field] = 0;
+                        if (val > maxVal) st[field] = maxVal;
+                    }
+
+                    const fields = [st.attendance, st.participation, st.personal_work, st.test];
+                    const hasAnyValue = fields.some(v => v !== null && v !== '' && !isNaN(v));
+
+                    if (!hasAnyValue) {
+                        st.final_grade = null;
+                    } else {
+                        const sum = fields.reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+                        st.final_grade = Math.round(sum * 100) / 100;
+                    }
+                },
+
+                validateDirectGrade(st) {
+                    let val = st.final_grade;
+                    if (val === '' || val === null || isNaN(val)) {
+                        st.final_grade = null;
+                    } else {
+                        if (val < 0) st.final_grade = 0;
+                        if (val > 20) st.final_grade = 20;
+                    }
+                },
+
+                getCellColor(val) {
+                    if (val === null || val === '' || val === undefined) {
+                        return 'bg-red-100 border-red-300 text-red-900';
+                    }
+                    return 'bg-emerald-100 border-emerald-400 text-emerald-900';
+                },
+
+                focusFirstResult() {
+                    const list = this.filteredStudents;
+                    if (list.length > 0) {
+                        const firstInput = document.getElementById('first-input-' + list[0].row_idx);
+                        if (firstInput) {
+                            firstInput.focus();
+                            firstInput.select();
+                        }
+                    }
+                },
+
+                focusNextCell(event) {
+                    const inputs = Array.from(document.querySelectorAll('tbody input[type="number"]'));
+                    const idx = inputs.indexOf(event.target);
+                    if (idx > -1 && idx + 1 < inputs.length) {
+                        inputs[idx + 1].focus();
+                        inputs[idx + 1].select();
+                    }
+                },
+
+                returnToSearch() {
+                    this.searchQuery = '';
+                    this.$refs.searchInput.focus();
+                },
+
+                exportProgresExcel() {
+                    const ws = this.workbook.Sheets[this.sheetName];
+                    const redStyle = { fill: { fgColor: { rgb: "FFC7CE" } } };
+                    const greenStyle = { fill: { fgColor: { rgb: "C6EFCE" } } };
+
+                    this.students.forEach(st => {
+                        const cellAddress = XLSX.utils.encode_cell({ r: st.row_idx, c: this.noteColIndex });
+                        if (!ws[cellAddress]) ws[cellAddress] = { t: 's', v: '' };
+
+                        if (st.final_grade !== null && st.final_grade !== '') {
+                            ws[cellAddress].t = 'n';
+                            ws[cellAddress].v = parseFloat(st.final_grade);
+                            ws[cellAddress].s = { ...(ws[cellAddress].s || {}), ...greenStyle };
+                        } else {
+                            ws[cellAddress].t = 's';
+                            ws[cellAddress].v = '';
+                            ws[cellAddress].s = { ...(ws[cellAddress].s || {}), ...redStyle };
+                        }
+                    });
+
+                    XLSX.writeFile(this.workbook, `بروغرس_${this.originalFilename}`);
+                },
+
+                exportDetailedExcel() {
+                    const wb = XLSX.utils.book_new();
+                    const border = {
+                        top: { style: "thin", color: { rgb: "CBD5E1" } },
+                        bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+                        left: { style: "thin", color: { rgb: "CBD5E1" } },
+                        right: { style: "thin", color: { rgb: "CBD5E1" } }
+                    };
+                    const headerStyle = {
+                        font: { name: "Arial", sz: 11, bold: true, color: { rgb: "FFFFFF" } },
+                        fill: { fgColor: { rgb: "1E293B" } },
+                        alignment: { horizontal: "center", vertical: "center" },
+                        border
+                    };
+                    const redCell = { fill: { fgColor: { rgb: "FFC7CE" } }, alignment: { horizontal: "center" }, font: { bold: true }, border };
+                    const greenCell = { fill: { fgColor: { rgb: "C6EFCE" } }, alignment: { horizontal: "center" }, font: { bold: true }, border };
+                    const textCell = { alignment: { horizontal: "right" }, font: { bold: true }, border };
+                    const centerCell = { alignment: { horizontal: "center" }, border };
+
+                    const headers = this.mode === 'td_detailed'
+                        ? ["الرقم", "رقم التسجيل", "الاسم واللقب", "الحضور (/3)", "المشاركة (/3)", "العمل الشخصي (/7)", "الفرض (/7)", "المجموع النهائي (/20)", "الملاحظة"]
+                        : ["الرقم", "رقم التسجيل", "الاسم واللقب", this.finalColumnTitle, "الملاحظة"];
+
+                    const aoa = [headers.map(h => ({ v: h, s: headerStyle }))];
+
+                    this.students.forEach((st, idx) => {
+                        const fg = st.final_grade;
+                        const hasGrade = fg !== null && fg !== '';
+                        const remark = !hasGrade ? "غير مرصود" : (parseFloat(fg) >= 10 ? "ناجح" : "راسب");
+                        const remarkStyle = {
+                            alignment: { horizontal: "center" },
+                            font: { bold: true, color: { rgb: !hasGrade ? "64748B" : (parseFloat(fg) >= 10 ? "166534" : "991B1B") } },
+                            border
+                        };
+
+                        if (this.mode === 'td_detailed') {
+                            const makeGradeCell = (val) => val !== null && val !== ''
+                                ? { v: parseFloat(val), t: 'n', s: greenCell }
+                                : { v: '', t: 's', s: redCell };
+
+                            aoa.push([
+                                { v: idx + 1, s: centerCell },
+                                { v: st.matricule || '-', s: centerCell },
+                                { v: st.name, s: textCell },
+                                makeGradeCell(st.attendance),
+                                makeGradeCell(st.participation),
+                                makeGradeCell(st.personal_work),
+                                makeGradeCell(st.test),
+                                makeGradeCell(fg),
+                                { v: remark, s: remarkStyle }
+                            ]);
+                        } else {
+                            const gradeCell = hasGrade
+                                ? { v: parseFloat(fg), t: 'n', s: greenCell }
+                                : { v: '', t: 's', s: redCell };
+
+                            aoa.push([
+                                { v: idx + 1, s: centerCell },
+                                { v: st.matricule || '-', s: centerCell },
+                                { v: st.name, s: textCell },
+                                gradeCell,
+                                { v: remark, s: remarkStyle }
+                            ]);
+                        }
+                    });
+
+                    // صف فارغ ثم جدول الإحصائيات
+                    aoa.push([]);
+                    aoa.push([{ v: "إحصائيات النتائج", s: headerStyle }, { v: "", s: headerStyle }]);
+                    aoa.push([{ v: "العدد الإجمالي للطلبة", s: textCell }, { v: this.students.length, s: centerCell }]);
+                    aoa.push([{ v: "عدد الطلبة المرصودة نقاطهم", s: textCell }, { v: this.gradedCount, s: centerCell }]);
+                    aoa.push([{ v: "عدد الناجحين (>= 10)", s: textCell }, { v: this.passedCount, s: greenCell }]);
+                    aoa.push([{ v: "عدد الراسبين (< 10)", s: textCell }, { v: this.failedCount, s: redCell }]);
+                    aoa.push([{ v: "نسبة النجاح", s: textCell }, { v: `${this.passRate}%`, s: centerCell }]);
+
+                    const ws = XLSX.utils.aoa_to_sheet(aoa);
+                    ws['!views'] = [{ rightToLeft: true }];
+                    ws['!cols'] = this.mode === 'td_detailed'
+                        ? [{ wch: 8 }, { wch: 18 }, { wch: 32 }, { wch: 13 }, { wch: 14 }, { wch: 17 }, { wch: 13 }, { wch: 21 }, { wch: 15 }]
+                        : [{ wch: 8 }, { wch: 20 }, { wch: 35 }, { wch: 26 }, { wch: 16 }];
+
+                    XLSX.utils.book_append_sheet(wb, ws, "كشف النقاط");
+                    
+                    let prefix = 'كشف_محاضرة_';
+                    if (this.mode === 'td_detailed') prefix = 'كشف_تطبيق_مفصل_';
+                    else if (this.mode === 'td_final') prefix = 'كشف_تطبيق_نهائي_';
+
+                    XLSX.writeFile(wb, `${prefix}${this.originalFilename}`);
+                },
+
+                confirmResetApp() {
+                    if (confirm("أستاذنا الكريم، هل أنت متأكد من الخروج؟\nسيتم مسح البيانات الحالية والعودة لاختيار ملف أو نمط جديد.")) {
+                        this.step = 'setup';
+                        this.selectedFile = null;
+                        this.students = [];
+                        this.searchQuery = '';
+                        this.selectedGroupFilter = '';
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
