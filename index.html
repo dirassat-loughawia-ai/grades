@@ -6,10 +6,9 @@
     <title>منصة رصد النقاط الجامعية</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <!-- مكتبة SheetJS لقراءة وتعديل وتصدير ملفات Excel داخل المتصفح مباشرة -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
         body { font-family: 'Cairo', sans-serif; }
         input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
     </style>
@@ -17,24 +16,96 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen" x-data="gradeApp()">
 
     <!-- الشريط العلوي -->
-    <header class="bg-indigo-900 text-white shadow-md py-4 px-6 flex justify-between items-center">
+    <header class="bg-indigo-900 text-white shadow-md py-4 px-6 flex flex-wrap justify-between items-center gap-3">
         <div>
-            <h1 class="text-xl font-bold">برمجة الأستاذ عبد الكريم خليل_نظام رصد النقاط المساعد للأساتذة</h1>
-            <p class="text-xs text-indigo-200">إدخال سريع • إحصائيات فورية • تصدير Excel متوافقة مع بروغرس</p>
+            <h1 class="text-xl font-bold">نظام رصد النقاط المساعد للأساتذة</h1>
+            <p class="text-xs text-indigo-200">إدخال سريع • إحصائيات فورية • تصدير Excel متوافق مع بروغرس</p>
         </div>
-        <button x-show="step === 'grading'" @click="confirmResetApp()" class="bg-indigo-700 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-semibold transition">
-            تغيير الملف / النمط
-        </button>
+        <div class="flex items-center gap-2">
+            <!-- زر للعودة إلى الدليل الإرشادي في أي وقت -->
+            <button x-show="step !== 'guide'" @click="step = 'guide'" class="bg-indigo-800 hover:bg-indigo-700 border border-indigo-600 px-4 py-2 rounded-lg text-sm font-semibold transition">
+                دليل الاستخدام
+            </button>
+            <!-- زر تغيير الملف / النمط -->
+            <button x-show="step === 'grading'" @click="confirmResetApp()" class="bg-indigo-700 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-semibold transition">
+                تغيير الملف / النمط
+            </button>
+        </div>
     </header>
 
+    <!-- المرحلة 0: شاشة الدليل وطريقة عمل البرنامج (تظهر في البداية) -->
+    <main class="max-w-4xl mx-auto mt-8 p-6" x-show="step === 'guide'">
+        <div class="bg-white rounded-2xl shadow-lg p-8 border border-slate-200">
+            <div class="text-center mb-6">
+                <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full">دليل الاستخدام السريع</span>
+                <h2 class="text-2xl font-extrabold text-slate-800 mt-3">مرحباً بك أستاذنا الكريم في منصة رصد النقاط</h2>
+            </div>
+
+            <!-- فقرة الخصوصية والأمان -->
+            <div class="bg-emerald-50 border-r-4 border-emerald-600 p-4 rounded-lg mb-8 text-sm text-emerald-950 leading-relaxed">
+                <strong>الخصوصية والأمان 100%:</strong> صُممت هذه الأداة لتسريع إدخال نقاط الطلبة وحساب المعدلات آلياً وتجهيزها لمنصة <strong>بروغرس (Progres)</strong>. جميع العمليات تتم بالكامل داخل متصفحك دون رفع ملفاتك إلى أي خادم خارجي، مما يضمن سرية بيانات الطلبة بشكل تام.
+            </div>
+
+            <!-- خطوات العمل الأربعة -->
+            <h3 class="font-bold text-lg text-slate-700 mb-4">طريقة عمل البرنامج في 4 خطوات:</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">1</span>
+                        <h4 class="font-bold text-indigo-950">تحديد نمط التقييم</h4>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        اختر بين <strong>أعمال موجهة مفصلة (TD)</strong> للحساب الآلي من 4 عناصر (الحضور 3ن، المشاركة 3ن، العمل الشخصي 7ن، الفرض 7ن)، أو <strong>أعمال موجهة نهائية (TD)</strong> لرصد المعدل مباشرة، أو <strong>محاضرة / امتحان (Cours)</strong>.
+                    </p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">2</span>
+                        <h4 class="font-bold text-indigo-950">رفع ملف بروغرس الأصلي</h4>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        ارفع ملف Excel المستخرج من منصة بروغرس (<code>.xlsx</code> أو <code>.xls</code>). يتعرف النظام تلقائياً على أرقام التسجيل والأسماء بالعربية وعمود النقطة (<code>Note</code>).
+                    </p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">3</span>
+                        <h4 class="font-bold text-indigo-950">الرصد السريع بلوحة المفاتيح</h4>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        اكتب أول حرفين من اسم الطالب أو لقبه في خانة البحث ثم اضغط <kbd class="bg-white border px-1.5 py-0.5 rounded font-mono text-[11px]">Enter</kbd> للانتقال مباشرة لخانة النقطة، وبعد كتابتها اضغط <kbd class="bg-white border px-1.5 py-0.5 rounded font-mono text-[11px]">Enter</kbd> للعودة الفورية للبحث.
+                    </p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="bg-indigo-600 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-sm">4</span>
+                        <h4 class="font-bold text-indigo-950">تحميل الملفات النهائية</h4>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        حمّل <strong>ملف بروغرس الرسمي</strong> (يحافظ على القالب الأصلي للإدارة مع تلوين الخلايا المرصودة بالأخضر والفارغة بالأحمر)، أو حمّل <strong>الكشف المستحدث</strong> المتضمن لإحصائيات الناجحين والراسبين.
+                    </p>
+                </div>
+            </div>
+
+            <!-- زر بداية رصد النقاط -->
+            <button @click="step = 'setup'"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-lg py-4 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                <span>بداية رصد النقاط</span>
+                <span>&larr;</span>
+            </button>
+        </div>
+    </main>
+
     <!-- المرحلة 1: اختيار النمط ورفع الملف -->
-    <main class="max-w-5xl mx-auto mt-10 p-6" x-show="step === 'setup'">
+    <main class="max-w-5xl mx-auto mt-10 p-6" x-show="step === 'setup'" x-cloak>
         <div class="bg-white rounded-2xl shadow-lg p-8">
-            <h2 class="text-2xl font-bold mb-6 text-center text-slate-700">1. اختر نمط التقييم وارفع الملف المحمل من بروغرس </h2>
+            <h2 class="text-2xl font-bold mb-6 text-center text-slate-700">1. اختر نمط التقييم وارفع القائمة الرسمية</h2>
 
             <!-- أزرار اختيار النمط الثلاثة -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                <!-- الخيار 1: أعمال موجهة مفصلة TD -->
                 <div @click="mode = 'td_detailed'" 
                      :class="mode === 'td_detailed' ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600' : 'border-slate-200 hover:border-indigo-300'"
                      class="cursor-pointer border-2 rounded-xl p-5 transition flex flex-col justify-between">
@@ -47,7 +118,6 @@
                     </div>
                 </div>
 
-                <!-- الخيار 2: أعمال موجهة نهائية TD -->
                 <div @click="mode = 'td_final'" 
                      :class="mode === 'td_final' ? 'border-sky-600 bg-sky-50 ring-2 ring-sky-600' : 'border-slate-200 hover:border-sky-300'"
                      class="cursor-pointer border-2 rounded-xl p-5 transition flex flex-col justify-between">
@@ -60,7 +130,6 @@
                     </div>
                 </div>
 
-                <!-- الخيار 3: محاضرة / امتحان Cours -->
                 <div @click="mode = 'cours'" 
                      :class="mode === 'cours' ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600' : 'border-slate-200 hover:border-emerald-300'"
                      class="cursor-pointer border-2 rounded-xl p-5 transition flex flex-col justify-between">
@@ -127,7 +196,7 @@
 
                     <button @click="exportDetailedExcel()"
                             class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-lg shadow text-sm transition">
-                        2. تحميل الكشف الخاص بالأستاذ (Excel)
+                        2. تحميل الكشف المستحدث (Excel)
                     </button>
                 </div>
             </div>
@@ -168,7 +237,6 @@
                             <th class="p-3">الاسم واللقب</th>
                             <th class="p-3" x-show="availableGroups.length > 0">الفوج</th>
                             
-                            <!-- أعمدة التطبيق المفصل فقط (td_detailed) -->
                             <template x-if="mode === 'td_detailed'">
                                 <th class="p-3 text-center w-28 bg-indigo-900">الحضور (/3)</th>
                             </template>
@@ -182,7 +250,6 @@
                                 <th class="p-3 text-center w-28 bg-indigo-900">الفرض (/7)</th>
                             </template>
 
-                            <!-- عنوان عمود النقطة النهائية حسب النمط المختار -->
                             <th class="p-3 text-center w-44 bg-slate-900" x-text="finalColumnTitle"></th>
                         </tr>
                     </thead>
@@ -194,7 +261,7 @@
                                 <td class="p-3 font-bold text-slate-800" x-text="st.name"></td>
                                 <td class="p-3 text-xs font-semibold text-indigo-700" x-show="availableGroups.length > 0" x-text="st.group || '-'"></td>
 
-                                <!-- خلايا التطبيق المفصل (td_detailed) -->
+                                <!-- خلايا التطبيق المفصل -->
                                 <template x-if="mode === 'td_detailed'">
                                     <td class="p-2 text-center">
                                         <input type="number" step="0.25" min="0" max="3"
@@ -239,7 +306,6 @@
 
                                 <!-- خلية النقطة النهائية -->
                                 <td class="p-2 text-center">
-                                    <!-- في التطبيق المفصل: للعرض فقط وتُحسب لحظياً -->
                                     <template x-if="mode === 'td_detailed'">
                                         <div :class="getCellColor(st.final_grade)"
                                              class="w-24 mx-auto py-1.5 rounded font-extrabold text-base border"
@@ -247,7 +313,6 @@
                                         </div>
                                     </template>
 
-                                    <!-- في التطبيق النهائي (td_final) أو المحاضرة (cours): إدخال مباشر للنقطة النهائية -->
                                     <template x-if="mode === 'td_final' || mode === 'cours'">
                                         <input type="number" step="0.25" min="0" max="20"
                                                :id="'first-input-' + st.row_idx"
@@ -269,8 +334,8 @@
     <script>
         function gradeApp() {
             return {
-                step: 'setup',
-                mode: 'td_detailed', // الخيارات: 'td_detailed', 'td_final', 'cours'
+                step: 'guide', // تبدأ الصفحة بشاشة الدليل أولاً
+                mode: 'td_detailed',
                 selectedFile: null,
                 loading: false,
                 errorMsg: '',
@@ -601,7 +666,6 @@
                         }
                     });
 
-                    // صف فارغ ثم جدول الإحصائيات
                     aoa.push([]);
                     aoa.push([{ v: "إحصائيات النتائج", s: headerStyle }, { v: "", s: headerStyle }]);
                     aoa.push([{ v: "العدد الإجمالي للطلبة", s: textCell }, { v: this.students.length, s: centerCell }]);
